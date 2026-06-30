@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Meu Bot</title>
+  <style>
+    body { font-family: system-ui, Arial; background:#0b0f17; color:#e6e6e6; margin:0; }
+    .wrap { max-width: 900px; margin: 0 auto; padding: 16px; height: 100vh; display:flex; flex-direction:column; gap:12px; }
+    .chat { flex:1; overflow:auto; background:#111827; border:1px solid #223; border-radius:14px; padding:14px; }
+    .msg { margin: 10px 0; display:flex; }
+    .msg.user { justify-content:flex-end; }
+    .bubble { max-width: 75%; padding: 10px 12px; border-radius: 14px; line-height:1.35; white-space:pre-wrap; }
+    .user .bubble { background:#2563eb; }
+    .bot .bubble  { background:#1f2937; border:1px solid #2b3a55; }
+    .row { display:flex; gap:10px; }
+    input { flex:1; padding:12px 12px; border-radius:12px; border:1px solid #2b3a55; background:#0f172a; color:#e6e6e6; }
+    button { padding:12px 14px; border-radius:12px; border:0; background:#22c55e; font-weight:700; cursor:pointer; }
+    button:disabled { opacity:0.6; cursor:not-allowed; }
+    .tiny { opacity:0.7; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="tiny">API: <span id="api">http://127.0.0.1:8000/chat</span></div>
+    <div id="chat" class="chat"></div>
+    <div class="row">
+      <input id="msg" placeholder="Escreve aí..." autocomplete="off" />
+      <button id="send">Enviar</button>
+    </div>
+  </div>
+
+<script>
+  const API_URL = "http://127.0.0.1:8000/chat";
+  const chatEl = document.getElementById("chat");
+  const inputEl = document.getElementById("msg");
+  const sendBtn = document.getElementById("send");
+
+  let history = null; // vai virar lista de messages
+
+  function addMessage(role, text) {
+    const div = document.createElement("div");
+    div.className = "msg " + (role === "user" ? "user" : "bot");
+    const bubble = document.createElement("div");
+    bubble.className = "bubble";
+    bubble.textContent = text;
+    div.appendChild(bubble);
+    chatEl.appendChild(div);
+    chatEl.scrollTop = chatEl.scrollHeight;
+  }
+
+  async function send() {
+    const message = inputEl.value.trim();
+    if (!message) return;
+
+    addMessage("user", message);
+    inputEl.value = "";
+    sendBtn.disabled = true;
+
+    try {
+      const res = await fetch(API_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message, history })
+      });
+
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      const data = await res.json();
+      history = data.history;
+      addMessage("assistant", data.reply);
+    } catch (err) {
+      addMessage("assistant", "Deu ruim na API: " + err.message);
+    } finally {
+      sendBtn.disabled = false;
+      inputEl.focus();
+    }
+  }
+
+  sendBtn.addEventListener("click", send);
+  inputEl.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") send();
+  });
+
+  addMessage("assistant", "Tô online. Manda a braba.");
+</script>
+</body>
+</html>
